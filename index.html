@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Duke Nukem 3D · Einzelspieler</title><link rel="icon" href="data:,">
+<style>
+body{margin:0;background:#101114;color:#eee;font:17px/1.5 system-ui;display:grid;place-items:center;min-height:100vh}
+main{max-width:38rem;padding:2rem}h1{color:#ffbf38;font:900 clamp(2rem,7vw,4rem)/1 Impact,sans-serif;text-transform:uppercase}
+button,select,input{font:inherit;max-width:100%;padding:.45em;margin:.4em 0}button{background:#ffbf38;color:#191714;border:0;font-weight:bold;cursor:pointer}a{color:#ffbf38}
+canvas{width:min(100vw,133.33vh)!important;height:min(100vh,75vw)!important;outline:none;image-rendering:pixelated}
+#full{position:fixed;right:1rem;top:0;opacity:.65}#status{background:#191919;color:#ffca85;position:fixed;bottom:0;max-width:90vw}
+</style>
+<main id="panel"><strong>1.3D · VOLLVERSION · EINZELSPIELER</strong><h1>Duke Nukem 3D</h1>
+<label>Startpunkt <select id="episode"><option value="0">Hauptmenü</option><option value="1">L.A. Meltdown</option><option value="2">Lunar Apocalypse</option><option value="3">Shrapnel City</option></select></label>
+<label>Level <select id="level"></select></label>
+<p>Standard: Serverdaten. Alternativ eigene DUKE3D.GRP auswählen (bleibt lokal).<br><input type="file" id="file" accept=".grp"></p>
+<button id="play">Spiel starten</button>
+<p>WASD bewegen · Klick ins Spiel für Maus und Ton · links feuern · E benutzen · Esc Menü · F2/F3 speichern/laden</p>
+<a href="source.tar.gz">EDuke32 WASM v0.2.4 · Quellen und Lizenzen</a></main>
+<canvas id="canvas" hidden tabindex="0"></canvas><button id="full" hidden>Vollbild</button><output id="status"></output>
+<script>
+const $ = id => document.getElementById(id);
+const canvas = $('canvas'), episode = $('episode'), level = $('level'), statusBox = $('status');
+episode.onchange = () => {
+  level.disabled = episode.value === '0';
+  level.replaceChildren();
+  for(let n=1;n<=[1,6,11,11][episode.value];n++) level.add(new Option(n,n));
+};
+episode.onchange();
+canvas.oncontextmenu = e => e.preventDefault();
+canvas.onclick = () => {
+  canvas.focus();
+  Module.SDL2?.audioContext?.resume();
+  if (!document.pointerLockElement) canvas.requestPointerLock();
+};
+$('full').onclick = async () => {
+  if(document.fullscreenElement) await document.exitFullscreen();
+  else await document.documentElement.requestFullscreen();
+  canvas.focus();
+};
+let failed = false;
+function fatal(reason) {
+  if(failed) return;
+  failed = true;
+  statusBox.textContent = `${reason} – Seite zum Neustart neu laden.`;
+  if(typeof ABORT !== 'undefined') ABORT = true;
+  document.exitPointerLock?.();
+}
+async function gameData() {
+  const size = 26524524;
+  const source = $('file').files[0] || await fetch('data/DUKE3D.GRP',{cache:'no-store'});
+  if(source.ok === false) throw Error(`Server: HTTP ${source.status}. Bitte DUKE3D.GRP auswählen.`);
+  const reader = (source.body || source.stream()).getReader();
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  while(true) {
+    const {value,done} = await reader.read();
+    if(done) break;
+    if(offset+value.length>size) throw Error('GRP zu groß');
+    bytes.set(value,offset); offset+=value.length;
+    statusBox.textContent = `DUKE3D.GRP: ${Math.floor(offset*100/size)} %`;
+  }
+  const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
+  if(hash !== '7c729a8f1f2877869feab30b77a062812cd927b8209452892c1b51d69247babc') throw Error('Bitte die unveränderte Vollversion 1.3D auswählen.');
+  return bytes;
+}
+function saves() {
+  return new Promise((resolve,reject)=>{
+    const req=indexedDB.open('duke3d-13d',1);
+    req.onupgradeneeded=()=>req.result.createObjectStore('saves');
+    req.onerror=()=>reject(req.error);
+    req.onsuccess=()=>{
+      const db=req.result;
+      const all=db.transaction('saves').objectStore('saves').getAll();
+      all.onerror=()=>reject(all.error);
+      all.onsuccess=()=>resolve(fs=>{
+        for(const {path,data} of all.result) fs.writeFile(path,data);
+        const close=fs.close.bind(fs);
+        fs.close=stream=>{
+          const {path,flags}=stream;
+          const result=close(stream);
+          if((flags&3) && /^\/save\d+\.esv$/i.test(path)) {
+            try {
+              if(fs.stat(path).size>16000000) throw Error('Spielstand zu groß');
+              const tx=db.transaction('saves','readwrite');
+              tx.onabort=()=>statusBox.textContent='Speichern im Browser fehlgeschlagen';
+              tx.objectStore('saves').put({path,data:fs.readFile(path).slice()},path);
+            } catch(e) {statusBox.textContent=String(e)}
+          }
+          return result;
+        };
+      });
+    };
+  });
+}
+$('play').onclick = async () => {
+  $('play').disabled=true;
+  let bytes;
+  try {bytes=await gameData()} catch(e) {statusBox.textContent=e.message; $('play').disabled=false; return}
+  statusBox.textContent='Engine startet …';
+  const restore=await saves().catch(()=>null);
+  window.onerror=msg=>fatal(msg);
+  window.onunhandledrejection=e=>fatal(e.reason);
+  const args=['-nosetup','-nologo'];
+  if(episode.value!=='0') args.push('-v'+episode.value,'-l'+level.value,'-s2');
+  window.Module={canvas,noExitRuntime:true,arguments:args,locateFile:()=> 'engine.wasm?v=@VERSION@',onAbort:fatal,
+    onExit:code=>fatal(`Spiel beendet (${code})`),
+    preRun:[()=>{
+      Module.FS.writeFile('/DUKE3D.GRP',bytes);
+      bytes=null;
+      Module.FS.writeFile('/eduke32.cfg','[Screen Setup]\nScreenMode = 0\nScreenWidth = 640\nScreenHeight = 480\nScreenBPP = 8\n');
+      // v0.2.4: g_internalsaves and g_menusaves, one menusave_t per four-digit slot.
+      for(const offset of [0x868854,0x868824]) {
+        const ptr=Module._malloc(296*10000);
+        if(!ptr) throw Error('Zu wenig Speicher für Spielstände');
+        HEAP32[offset>>2]=ptr;
+      }
+      restore?.(Module.FS);
+    }],
+    onRuntimeInitialized(){
+      if(failed) return;
+      $('panel').hidden=true;
+      canvas.hidden=$('full').hidden=false;
+      canvas.focus();
+      statusBox.textContent=restore?'':'Spielstände nur für diese Sitzung verfügbar';
+    }
+  };
+  const script=document.createElement('script');
+  script.src='engine.js?v=@VERSION@';
+  script.onerror=()=>fatal('Engine konnte nicht geladen werden');
+  document.body.append(script);
+};
+</script></html>
