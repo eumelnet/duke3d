@@ -20,7 +20,9 @@ Der Build läuft unabhängig vom Import. Beim ersten Start ohne `dist/index.html
 
 ## Steuerung und Spielstände
 
-Klick ins Bild aktiviert Mausfang und Ton. WASD bewegt, die Maus dreht, links feuert, E benutzt Schalter, Esc öffnet das Menü oder löst den Mausfang. Vollbild über die Schaltfläche oben rechts. [Getesteter Cheat](CHEAT.md).
+Klick ins Bild aktiviert Mausfang und Ton. Maus nach vorne oder hinten schieben zum Laufen, nach links oder rechts zum Drehen. Für vertikales Zielen das Häkchen auf der Startseite setzen oder im Spiel unter **Options → Mouse Setup → Vertical aiming** auf **Yes** stellen. **No** schaltet zurück zum Laufen.
+
+WASD bewegt, links feuert, E benutzt Schalter, Esc öffnet das Menü oder löst den Mausfang. Vollbild über die Schaltfläche oben rechts. [Getesteter Cheat](CHEAT.md).
 
 F2 → neuen Eintrag wählen → Namen bestätigen. F3 → Spielstand auswählen und bestätigen. Die `saveNNNN.esv` liegen in IndexedDB pro Browserprofil, Protokoll, Host und Port. Website-Daten löschen entfernt die Spielstände. DOS-Spielstände und Einstellungen werden nicht importiert. Die Spiegelung übernimmt abgeschlossene Schreibvorgänge, keine Löschungen im Spielmenü. Änderungen an der Tastaturbelegung sind nur für die Sitzung gültig.
 

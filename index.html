@@ -11,6 +11,7 @@ canvas{width:min(100vw,133.33vh)!important;height:min(100vh,75vw)!important;outl
 <main id="panel"><strong>1.3D · VOLLVERSION · EINZELSPIELER</strong><h1>Duke Nukem 3D</h1>
 <label>Startpunkt <select id="episode"><option value="0">Hauptmenü</option><option value="1">L.A. Meltdown</option><option value="2">Lunar Apocalypse</option><option value="3">Shrapnel City</option></select></label>
 <label>Level <select id="level"></select></label>
+<p><label><input type="checkbox" id="aim"> Mit der Maus nach oben und unten zielen statt vorwärts und rückwärts laufen</label></p>
 <p>Standard: Serverdaten. Alternativ eigene DUKE3D.GRP auswählen (bleibt lokal).<br><input type="file" id="file" accept=".grp"></p>
 <button id="play">Spiel starten</button>
 <p>WASD bewegen · Klick ins Spiel für Maus und Ton · links feuern · E benutzen · Esc Menü · F2/F3 speichern/laden</p>
@@ -107,6 +108,7 @@ $('play').onclick = async () => {
       Module.FS.writeFile('/DUKE3D.GRP',bytes);
       bytes=null;
       Module.FS.writeFile('/eduke32.cfg','[Screen Setup]\nScreenMode = 0\nScreenWidth = 640\nScreenHeight = 480\nScreenBPP = 8\n');
+      Module.FS.writeFile('/settings.cfg',`in_mousemode ${$('aim').checked ? 1 : 0}\n`);
       // v0.2.4: g_internalsaves and g_menusaves, one menusave_t per four-digit slot.
       for(const offset of [0x868854,0x868824]) {
         const ptr=Module._malloc(296*10000);
