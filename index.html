@@ -14,7 +14,8 @@ canvas{width:min(100vw,133.33vh)!important;height:min(100vh,75vw)!important;outl
 <p><label><input type="checkbox" id="aim"> Mit der Maus nach oben und unten zielen statt vorwärts und rückwärts laufen</label></p>
 <p>Standard: Serverdaten. Alternativ eigene DUKE3D.GRP auswählen (bleibt lokal).<br><input type="file" id="file" accept=".grp"></p>
 <button id="play">Spiel starten</button>
-<p>↑ / ↓ vorwärts und rückwärts · WASD bewegen · Klick ins Spiel für Maus und Ton · links feuern · E benutzen · Esc Menü · F2/F3 speichern/laden</p>
+<p>Pfeiltasten laufen und drehen · Leertaste oder E öffnen · A springen · Z ducken · Strg oder linke Maustaste feuern · Komma/Punkt seitwärts</p>
+<p>Klick ins Spiel für Maus und Ton · Esc Menü · F2/F3 speichern/laden</p>
 <a href="source.tar.gz">EDuke32 WASM v0.2.4 · Quellen und Lizenzen</a></main>
 <canvas id="canvas" hidden tabindex="0"></canvas><button id="full" hidden>Vollbild</button><output id="status"></output>
 <script>
@@ -112,6 +113,12 @@ $('play').onclick = async () => {
         `in_mousemode ${$('aim').checked ? 1 : 0}`,
         'bind "Up" "gamefunc_Move_Forward"',
         'bind "Down" "gamefunc_Move_Backward"',
+        'bind "Space" "gamefunc_Open"',
+        'bind "A" "gamefunc_Jump"',
+        'bind "Z" "gamefunc_Crouch"',
+        'bind "LCtrl" "gamefunc_Fire"',
+        'bind "," "gamefunc_Strafe_Left"',
+        'bind "." "gamefunc_Strafe_Right"',
       ].join('\n') + '\n');
       // v0.2.4: g_internalsaves and g_menusaves, one menusave_t per four-digit slot.
       for(const offset of [0x868854,0x868824]) {
