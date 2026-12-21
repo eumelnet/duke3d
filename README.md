@@ -46,7 +46,18 @@ docker run --rm -p 127.0.0.1:8087:8080 -v "$PWD/data:/usr/share/nginx/html/data:
 
 Vorher lokalen Python-Server beenden. Das Image enthält keine GRP. Ohne Mount die lokale Auswahl verwenden. Der [Workflow](.github/workflows/docker.yml) veröffentlicht bei Push auf main oder v*-Tags unter `ghcr.io/<owner>/<repository>`. PRs und manuelle Starts prüfen nur.
 
-Das [Manifest](k8s/deployment.yaml) plant `duke3d-web` im Namespace `spiele` mit `local-path`, PVC `duke3d-data` (DUKE3D.GRP im Stamm), Nginx-Ingress, OAuth und TLS über `letsencrypt` für `duke3d.b.eumel.de`. `ghcr.io/eumelnet/duke3d:latest` ist ein Platzhalter. Vor einem Rollout tatsächlichen Repositorynamen, veröffentlichten Tag oder Digest, DNS und Clusterkontext prüfen.
+## Kubernetes mit Helm
+
+**Zusätzlich zum Image erforderlich:** `DUKE3D.GRP` (Vollversion 1.3D). Für den automatischen Start auf `https://duke3d.b.eumel.de` liest ein Init-Container die Originaldaten aus dem privaten Repository [spiele-data](https://github.com/eumelnet/spiele-data). Er prüft SHA-256, ergänzt fehlende Dateien im PVC `duke3d-data` und bricht bei abweichenden Dateien ab. Der Webserver hat nur Lesezugriff auf die Daten.
+
+Im Checkout von `spiele-data` einmal pro Cluster [Namespace und Secret einrichten](https://github.com/eumelnet/spiele-data#neuer-cluster). Dann im selben Checkout:
+
+```sh
+sh deploy.sh duke3d
+kubectl -n spiele rollout status deployment/duke3d-web
+```
+
+Das Skript verwendet `webapp` 0.2.0 mit `common.yaml` und `helm/duke3d.yaml`. Es setzt `local-path`, nginx-Ingress, OAuth und den ClusterIssuer `letsencrypt` voraus. Das [bisherige Manifest](k8s/deployment.yaml) bleibt als Alternative für manuell befüllte PVCs. Nicht parallel zum Helm-Release anwenden.
 
 ## Quellen und Lizenzen
 
